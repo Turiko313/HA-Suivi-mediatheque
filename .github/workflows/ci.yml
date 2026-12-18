@@ -1,0 +1,40 @@
+name: CI
+on:
+  push:
+    branches: [main, 'codex/ci-*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Validation de l’intégration et de ses manifestes
+        shell: bash
+        run: |
+          python -m compileall -q custom_components
+          python - <<'PY'
+          from pathlib import Path
+          import json
+
+          root = Path("custom_components")
+          manifests = list(root.glob("*/manifest.json"))
+          assert manifests
+          for manifest in manifests:
+              data = json.loads(manifest.read_text(encoding="utf-8"))
+              assert data["domain"] == manifest.parent.name
+              assert data["version"]
+          for path in [Path("hacs.json"), *root.rglob("*.json")]:
+              json.loads(path.read_text(encoding="utf-8"))
+          PY
